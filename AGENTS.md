@@ -45,3 +45,7 @@ Common findings:
   handler.
 - Component defined inside a component: move it to module level.
 - File over 600 lines: move a component, hook or helper into its own file.
+
+## Game
+- Phone controllers: `/controller?room=&p=` broadcasts button masks on realtime channel `arcade-fighters-<room>`; QR codes point at the published URL when running in the editor preview, because phones can't open the private preview.
+- Build target is chrome69 for Samsung Tizen 5.5 TVs; avoid browser APIs newer than that in game code.

@@ -21,6 +21,14 @@ const MODE_NAMES: Record<Mode, string> = { arcade: "Arcade", versus: "Versus", c
 const DUMMY: DummyMode[] = ["idle", "block", "jump", "cpu"];
 const DUMMY_NAMES: Record<DummyMode, string> = { idle: "PARADO", block: "DEFENDE", jump: "PULA", cpu: "CPU" };
 const STEP = 1000 / 60;
+const PUBLISHED = "https://vn-fighter-game.lovable.app";
+
+/** Phones can't open the private editor preview, so QR codes point at the public site there. */
+function controllerOrigin() {
+  const h = window.location.hostname;
+  if (h.includes("lovableproject.com") || h.includes("id-preview") || h === "localhost") return PUBLISHED;
+  return window.location.origin;
+}
 
 export interface ArcadeRun {
   char: CharDef;
@@ -65,7 +73,7 @@ export class Game {
     this.room = getRoomCode();
     this.remote = new RemoteHub(this.room);
     this.input.remote = this.remote;
-    const base = window.location.origin + "/controller?room=" + this.room + "&p=";
+    const base = controllerOrigin() + "/controller?room=" + this.room + "&p=";
     this.urls = [base + "1", base + "2"];
     for (const i of [0, 1] as const) {
       const cv = document.createElement("canvas");

@@ -37,15 +37,19 @@ export class RemoteHub implements RemoteSource {
       config: { broadcast: { self: false, ack: false } },
     });
     ch.on("broadcast", { event: "input" }, (msg) => {
-      const pl = msg["payload"] as Partial<InputPayload> | undefined;
-      if (!pl || typeof pl.m !== "number") return;
-      if (pl.p === 0 || pl.p === 1) {
-        this.masks[pl.p] = pl.m;
-        this.seen[pl.p] = Date.now();
+      const pl: unknown = msg["payload"];
+      if (!pl || typeof pl !== "object") return;
+      const m: unknown = Reflect.get(pl, "m");
+      const p: unknown = Reflect.get(pl, "p");
+      if (typeof m !== "number") return;
+      if (p === 0 || p === 1) {
+        this.masks[p] = m;
+        this.seen[p] = Date.now();
       }
     });
     ch.on("broadcast", { event: "hello" }, () => this.heartbeat());
-    ch.subscribe((state) => {
+    ch.subscribe((st) => {
+      const state = `${st}`;
       if (state === "SUBSCRIBED") {
         this.status = "online";
         this.heartbeat();

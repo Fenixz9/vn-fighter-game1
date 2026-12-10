@@ -157,7 +157,7 @@ export class AI {
   }
 
   private special(me: Fighter, kind: string): Step[] | null {
-    const idx = me.def.specials.indexOf(kind as (typeof me.def.specials)[0]);
+    const idx = me.def.specials.findIndex((k) => k === kind);
     if (idx < 0) return null;
     return [
       { m: B.special | (idx === 1 ? B.down : 0), f: 2 },

@@ -5,10 +5,8 @@ let ctx: AudioContext | null = null;
 
 export function unlockAudio() {
   if (!ctx) {
-    const W = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
-    const C = W.AudioContext ?? W.webkitAudioContext;
-    if (!C) return;
-    ctx = new C();
+    if (typeof window.AudioContext !== "function") return;
+    ctx = new window.AudioContext();
   }
   if (ctx.state === "suspended") void ctx.resume();
 }

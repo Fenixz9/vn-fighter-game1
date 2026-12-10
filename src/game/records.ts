@@ -26,7 +26,24 @@ export function loadRecords(): Records {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return emptyRecords();
     const parsed: unknown = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && "history" in parsed) return { ...emptyRecords(), ...(parsed as Partial<Records>) };
+    if (parsed && typeof parsed === "object") {
+      const base = emptyRecords();
+      const h: unknown = Reflect.get(parsed, "history");
+      const w: unknown = Reflect.get(parsed, "wins");
+      const a: unknown = Reflect.get(parsed, "arcadeBest");
+      const t: unknown = Reflect.get(parsed, "totalMatches");
+      // Stored by this app only; shape is trusted once the top-level types match.
+      if (Array.isArray(h)) base.history = h.filter((e): e is ResultEntry => !!e && typeof e === "object");
+      if (w && typeof w === "object") base.wins = Object.fromEntries(Object.entries(w).filter((kv): kv is [string, number] => typeof kv[1] === "number"));
+      if (a && typeof a === "object") {
+        const s: unknown = Reflect.get(a, "score");
+        const c: unknown = Reflect.get(a, "char");
+        const st: unknown = Reflect.get(a, "stage");
+        if (typeof s === "number" && typeof c === "string" && typeof st === "number") base.arcadeBest = { score: s, char: c, stage: st };
+      }
+      if (typeof t === "number") base.totalMatches = t;
+      return base;
+    }
   } catch {
     // Corrupt storage: start fresh.
   }
