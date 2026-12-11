@@ -1,4 +1,5 @@
 // Menu-type screens drawn on the canvas: character select, controls/pairing and records.
+import { drawQr } from "./qr";
 import { Fighter, GROUND } from "./fighter";
 import type { Game } from "./game";
 import { ROSTER } from "./roster";
@@ -141,10 +142,7 @@ export function drawControls(g: Game) {
     const x = side === 0 ? 120 : 1180;
     panel(ctx, x, 200, 620, 560, 0.85);
     text(ctx, "CELULAR J" + (side + 1), x + 310, 245, 40, side === 0 ? "#7cc4ff" : "#ff8fa8");
-    const qr = g.qr[side];
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(x + 150, 280, 320, 320);
-    if (qr) ctx.drawImage(qr, x + 160, 290, 300, 300);
+    drawQr(ctx, g.qr[side], x + 150, 280, 320);
     const on = g.remote.connected(side);
     dot(ctx, x + 180, 640, on);
     text(ctx, on ? "Conectado e enviando comandos" : "Aguardando celular…", x + 200, 640, 28, "#ffffff", "left", BODY);

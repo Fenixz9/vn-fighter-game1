@@ -1,11 +1,11 @@
 // Game shell: fixed-step loop, scenes (menu, select, fight, results, controls, records) and navigation.
-import QRCode from "qrcode";
 import { ARENAS } from "./arenas";
 import type { DummyMode } from "./ai";
 import { B, InputManager } from "./input";
 import { Match, type Mode } from "./match";
 import { addArcadeRun, addResult, loadRecords, saveRecords } from "./records";
 import { RemoteHub, getRoomCode } from "./remote";
+import { createQr, type QrCodeData } from "./qr";
 import { type CharDef, ROSTER } from "./roster";
 import { play, unlockAudio } from "./sfx";
 import { drawMatchWorld, drawStage } from "./render";
@@ -22,12 +22,14 @@ const MODE_NAMES: Record<Mode, string> = { arcade: "Arcade", versus: "Versus", c
 const DUMMY: DummyMode[] = ["idle", "block", "jump", "cpu"];
 const DUMMY_NAMES: Record<DummyMode, string> = { idle: "PARADO", block: "DEFENDE", jump: "PULA", cpu: "CPU" };
 const STEP = 1000 / 60;
-const PUBLISHED = "https://vn-fighter-game.lovable.app";
+// Address of the published site. Empty until the app is published: then the editor
+// preview's QR codes use the current address, which phones may not be able to open.
+const PUBLISHED = "";
 
 /** Phones can't open the private editor preview, so QR codes point at the public site there. */
 function controllerOrigin() {
   const h = window.location.hostname;
-  if (h.includes("lovableproject.com") || h.includes("id-preview") || h === "localhost") return PUBLISHED;
+  if (PUBLISHED && (h.includes("lovableproject.com") || h.includes("id-preview") || h === "localhost")) return PUBLISHED;
   return window.location.origin;
 }
 
@@ -58,7 +60,7 @@ export class Game {
   private selectDone = 0;
   arcade: ArcadeRun | null = null;
   records = loadRecords();
-  qr: [HTMLCanvasElement | null, HTMLCanvasElement | null] = [null, null];
+  qr: [QrCodeData | null, QrCodeData | null];
   urls: [string, string];
   private prev: [number, number] = [0, 0];
   private edge: [number, number] = [0, 0];
@@ -81,16 +83,8 @@ export class Game {
     this.input.remote = this.remote;
     const base = controllerOrigin() + "/controller?room=" + this.room + "&p=";
     this.urls = [base + "1", base + "2"];
-    for (const i of [0, 1] as const) {
-      const cv = document.createElement("canvas");
-      QRCode.toCanvas(cv, this.urls[i], { width: 300, margin: 1, color: { dark: "#12051f", light: "#ffffff" } })
-        .then(() => {
-          this.qr[i] = cv;
-        })
-        .catch(() => {
-          this.qr[i] = null;
-        });
-    }
+    // Drawn module by module on the main canvas: no async image step that Tizen can drop.
+    this.qr = [createQr(this.urls[0]), createQr(this.urls[1])];
   }
 
   start() {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { z } from "zod";
 import { B } from "@/game/input";
-import { PadLink, type PadStatus } from "@/controller/pad";
+import { PadLink, type PadState, type PadStatus } from "@/controller/pad";
 
 export const Route = createFileRoute("/controller")({
   validateSearch: z.object({ room: z.string().default("").catch(""), p: z.string().default("1").catch("1") }),
@@ -15,6 +15,7 @@ const STATUS: Record<PadStatus, [string, string]> = {
   connecting: ["Conectando…", "#ffd23f"],
   online: ["Conectado — procurando a TV…", "#ffd23f"],
   tv: ["Conectado à TV", "#4dff9a"],
+  busy: ["Jogador ocupado por outro celular", "#ff3f6e"],
   offline: ["Sem conexão — tentando de novo", "#ff3f6e"],
 };
 
@@ -33,19 +34,26 @@ const ACTIONS: Array<[string, number, string]> = [
 
 function Controller() {
   const { room, p } = Route.useSearch();
-  const slot: 0 | 1 = p === "2" ? 1 : 0;
   const code = room.toUpperCase();
-  const [status, setStatus] = useState<PadStatus>("connecting");
+  const [initial] = useState<0 | 1>(p === "2" ? 1 : 0);
+  const [state, setState] = useState<PadState>({ status: "connecting", slot: initial, owners: [null, null], echo: 0 });
+  const { status, slot } = state;
   const [mask, setMask] = useState(0);
   const link = useRef<PadLink | null>(null);
   const touches = useRef(new Map<number, number>());
 
   useEffect(() => {
     if (!/^[A-Z0-9]{5}$/.test(code)) return;
-    const l = new PadLink(code, slot, setStatus);
+    const l = new PadLink(code, initial, setState);
     link.current = l;
     return () => l.close();
-  }, [code, slot]);
+  }, [code, initial]);
+
+  const choose = (s: 0 | 1) => {
+    touches.current = new Map();
+    apply();
+    link.current?.setSlot(s);
+  };
 
   const apply = () => {
     let m = 0;
@@ -116,9 +124,30 @@ function Controller() {
 
   return (
     <div ref={root} style={wrap}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 14px", fontSize: 14 }}>
-        <span style={{ color: slot === 0 ? "#ffd23f" : "#9ff3ff", fontWeight: 700 }}>JOGADOR {slot + 1} · Sala {code}</span>
-        <span style={{ color }}>● {label}</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "8px 14px", fontSize: 14 }}>
+        <div style={{ display: "flex", gap: 6 }}>
+          {([0, 1] as const).map((s) => {
+            const other = state.owners[s] !== null && s !== slot;
+            const c = s === 0 ? "#ffd23f" : "#9ff3ff";
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => choose(s)}
+                aria-pressed={slot === s}
+                style={{ background: slot === s ? c : "transparent", color: slot === s ? "#12051f" : c, border: "2px solid " + c, borderRadius: 10, padding: "6px 10px", fontWeight: 800, fontSize: 13, opacity: other ? 0.45 : 1 }}
+              >
+                JOGADOR {s + 1}
+                {other ? " · em uso" : ""}
+              </button>
+            );
+          })}
+        </div>
+        <span style={{ fontSize: 12, color: "#8f7aa8" }}>Sala {code}</span>
+        <span style={{ color }}>
+          ● {status === "tv" ? "Conectado à TV como Jogador " + (slot + 1) : label}
+          {status === "tv" && state.echo ? " · TV recebeu ✓" : ""}
+        </span>
         <div data-b={B.start} role="button" tabIndex={0} onMouseDown={mouse(B.start)} style={{ ...btn(B.start, "#c9b6e8"), padding: "6px 14px", fontSize: 13 }}>
           START
         </div>
