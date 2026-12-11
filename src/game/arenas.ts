@@ -13,7 +13,7 @@ export interface ArenaDef {
   secondary: string;
 }
 
-export const ARENAS: ArenaDef[] = [
+export const ARENAS: [ArenaDef, ArenaDef, ArenaDef, ArenaDef] = [
   {
     id: "neo-kyoto",
     name: "NEO-KYOTO",

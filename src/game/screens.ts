@@ -40,7 +40,7 @@ function drawAt(ctx: CanvasRenderingContext2D, f: Fighter, x: number, y: number,
 export function drawSelect(g: Game) {
   const ctx = g.ctx;
   const t = g.time;
-  drawStage(ctx, t, 0);
+  drawStage(ctx, t, g.arena);
   ctx.fillStyle = "rgba(8,2,18,0.6)";
   ctx.fillRect(0, 0, 1920, 1080);
   const who = g.activePicker();
@@ -130,7 +130,7 @@ export function drawDevices(g: Game, y: number) {
 
 export function drawControls(g: Game) {
   const ctx = g.ctx;
-  drawStage(ctx, g.time, 0);
+  drawStage(ctx, g.time, g.arena);
   ctx.fillStyle = "rgba(8,2,18,0.72)";
   ctx.fillRect(0, 0, 1920, 1080);
   glowText(ctx, "CONTROLES", 960, 90, 80, "#ffd23f", "#ff3f6e");
@@ -165,7 +165,7 @@ export function drawControls(g: Game) {
 export function drawRecords(g: Game) {
   const ctx = g.ctx;
   const r = g.records;
-  drawStage(ctx, g.time, 0);
+  drawStage(ctx, g.time, g.arena);
   ctx.fillStyle = "rgba(8,2,18,0.72)";
   ctx.fillRect(0, 0, 1920, 1080);
   glowText(ctx, "RECORDES", 960, 90, 80, "#ffd23f", "#ff3f6e");

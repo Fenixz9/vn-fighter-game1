@@ -1,5 +1,6 @@
 // Game shell: fixed-step loop, scenes (menu, select, fight, results, controls, records) and navigation.
 import QRCode from "qrcode";
+import { ARENAS } from "./arenas";
 import type { DummyMode } from "./ai";
 import { B, InputManager } from "./input";
 import { Match, type Mode } from "./match";
@@ -44,6 +45,7 @@ export class Game {
   readonly room: string;
   scene: Scene = "menu";
   mode: Mode = "versus";
+  arenaIndex = 0;
   diff = 1;
   time = 0;
   buttons: UIButton[] = [];
@@ -65,6 +67,10 @@ export class Game {
   private acc = 0;
   private resultText = "";
   private dummyIdx = 0;
+
+  get arena() {
+    return ARENAS[this.arenaIndex] ?? ARENAS[0];
+  }
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -459,7 +465,7 @@ export class Game {
     const t = this.time;
     switch (this.scene) {
       case "menu":
-        drawStage(ctx, t, Math.sin(t * 0.004) * 120);
+        drawStage(ctx, t, this.arena);
         ctx.fillStyle = "rgba(8,2,18,0.45)";
         ctx.fillRect(0, 0, 1920, 1080);
         glowText(ctx, "ARCADE", 960, 160, 150, "#ffd23f", "#ff3f6e");
@@ -480,7 +486,7 @@ export class Game {
         break;
       case "fight":
         if (this.match) {
-          drawMatchWorld(ctx, this.match, t);
+          drawMatchWorld(ctx, this.match, t, this.arena);
           drawHud(ctx, this.match, t);
         }
         if (this.paused) {
@@ -503,7 +509,7 @@ export class Game {
   private drawResults() {
     const ctx = this.ctx;
     const m = this.match;
-    if (m) drawMatchWorld(ctx, m, this.time);
+    if (m) drawMatchWorld(ctx, m, this.time, this.arena);
     ctx.fillStyle = "rgba(6,2,14,0.55)";
     ctx.fillRect(0, 0, 1920, 1080);
     glowText(ctx, this.resultText, 960, 200, 120, "#ffd23f", "#ff3f6e");

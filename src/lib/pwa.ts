@@ -51,7 +51,7 @@ export function setupOffline() {
             .then((cache) => cache.match(path).then((hit) => (hit ? undefined : cache.add(path))))
             .catch(() => {});
         },
-      }).catch(() => {});
+      });
     })
     .catch(() => {});
 }
