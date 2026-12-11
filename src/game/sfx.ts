@@ -2,8 +2,15 @@
 import type { Sfx } from "./match";
 
 let ctx: AudioContext | null = null;
+let enabled = true;
+
+export function setAudioEnabled(value: boolean) {
+  enabled = value;
+  if (!value && ctx) void ctx.suspend();
+}
 
 export function unlockAudio() {
+  if (!enabled) return;
   if (!ctx) {
     if (typeof window.AudioContext !== "function") return;
     ctx = new window.AudioContext();
@@ -42,7 +49,7 @@ function noise(dur: number, vol: number) {
 }
 
 export function play(s: Sfx | "select" | "move") {
-  if (!ctx) return;
+  if (!enabled || !ctx) return;
   switch (s) {
     case "hit":
       noise(0.08, 0.35);

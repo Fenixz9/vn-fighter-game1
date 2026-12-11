@@ -44,6 +44,9 @@ const KEYMAP: [Record<string, number>, Record<string, number>] = [
     Period: B.block,
     NumpadEnter: B.start,
     Backspace: B.start,
+    // Samsung smart-TV remote's Return key (keyCode 10009).
+    "10009": B.kick,
+    XF86Back: B.kick,
   },
 ];
 
@@ -100,8 +103,12 @@ export class InputManager {
     this.keys[e.code || String(e.keyCode)] = false;
   };
   private onBlur = () => {
-    this.keys = {};
+    this.clear();
   };
+
+  clear() {
+    this.keys = {};
+  }
 
   attach() {
     window.addEventListener("keydown", this.onDown);

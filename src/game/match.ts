@@ -33,6 +33,17 @@ export interface MatchConfig {
   chars: [CharDef, CharDef];
   /** CPU level 0..1 per side, or null for a human. */
   cpu: [number | null, number | null];
+  effects?: boolean;
+  roundSeconds?: number;
+}
+
+interface Contact {
+  attacker: Fighter;
+  defender: Fighter;
+  move: Move;
+  x: number;
+  y: number;
+  dir: 1 | -1;
 }
 
 export type Sfx = "hit" | "heavy" | "block" | "whoosh" | "ko" | "round" | "fight";
@@ -51,6 +62,7 @@ export class Match {
   round = 1;
   wins: [number, number] = [0, 0];
   timer = ROUND_FRAMES;
+  private readonly roundFrames: number;
   hitstop = 0;
   shake = 0;
   frame = 0;
@@ -63,6 +75,8 @@ export class Match {
   sfx: (s: Sfx) => void = () => {};
 
   constructor(readonly cfg: MatchConfig) {
+    this.roundFrames = (cfg.roundSeconds ?? 99) * 60;
+    this.timer = this.roundFrames;
     this.f = [new Fighter(cfg.chars[0], 0, START_X[0]), new Fighter(cfg.chars[1], 1, START_X[1])];
     this.ai = [cfg.cpu[0] === null ? null : new AI(cfg.cpu[0]), cfg.cpu[1] === null ? null : new AI(cfg.cpu[1])];
     if (cfg.mode === "training") {
@@ -99,6 +113,9 @@ export class Match {
     if (this.shake > 0) this.shake *= 0.85;
     if (this.shake < 0.5) this.shake = 0;
     if (this.hitstop > 0) {
+      // Keep human button edges in the short input buffer during hit-stop.
+      if (!this.ai[0]) this.f[0].input(input[0]);
+      if (!this.ai[1] || (this.training && input[1] !== 0)) this.f[1].input(input[1]);
       this.hitstop--;
       return;
     }
@@ -121,8 +138,11 @@ export class Match {
     b.update(a, spawn);
     this.pushApart();
     this.updateProjectiles();
-    this.resolve(a, b);
-    this.resolve(b, a);
+    // Snapshot both attacks before applying either one: simultaneous hits now trade fairly.
+    const first = this.findContact(a, b);
+    const second = this.findContact(b, a);
+    if (first) this.applyContact(first.attacker, first.defender, first.move, first.x, first.y, first.dir);
+    if (second) this.applyContact(second.attacker, second.defender, second.move, second.x, second.y, second.dir);
     this.updatePhase();
   }
 
@@ -136,6 +156,8 @@ export class Match {
       const dir = dx === 0 ? (a.facing === 1 ? 1 : -1) : Math.sign(dx);
       a.x -= push * dir;
       b.x += push * dir;
+      a.clamp();
+      b.clamp();
     }
   }
 
@@ -175,18 +197,18 @@ export class Match {
     this.projectiles = this.projectiles.filter((p) => p.alive);
   }
 
-  private resolve(a: Fighter, d: Fighter) {
+  private findContact(a: Fighter, d: Fighter): Contact | null {
     const m = a.move;
-    if (!m || a.hitDone) return;
+    if (!m || a.hitDone) return null;
     const hb = a.hitbox();
-    if (!hb) return;
-    if (d.invuln > 0 || d.st === "down" || d.st === "ko") return;
+    if (!hb) return null;
+    if (d.invuln > 0 || d.st === "down" || d.st === "ko") return null;
     const hurt = d.hurtbox();
-    if (!overlap(hb, hurt)) return;
+    if (!overlap(hb, hurt)) return null;
     a.hitDone = true;
-    const cx = (Math.max(hb.x, hurt.x) + Math.min(hb.x + hb.w, hurt.x + hurt.w)) / 2;
-    const cy = (Math.max(hb.y, hurt.y) + Math.min(hb.y + hb.h, hurt.y + hurt.h)) / 2;
-    this.applyContact(a, d, m, cx, cy, a.facing);
+    const x = (Math.max(hb.x, hurt.x) + Math.min(hb.x + hb.w, hurt.x + hurt.w)) / 2;
+    const y = (Math.max(hb.y, hurt.y) + Math.min(hb.y + hb.h, hurt.y + hurt.h)) / 2;
+    return { attacker: a, defender: d, move: m, x, y, dir: a.facing };
   }
 
   /** Damage scaling for long combos. */
@@ -203,7 +225,7 @@ export class Match {
       d.vx = dir * m.push * 0.9;
       if (!this.training) d.hp = Math.max(1, d.hp - Math.round((m.chip ?? 0) * a.def.power));
       a.vx -= dir * 2;
-      this.hitstop = 5;
+      this.hitstop = 3;
       this.emit(x, y, "#8fd8ff", 10, 7, 7, false);
       this.emit(x, y, "#8fd8ff", 1, 0, 30, true);
       this.sfx("block");
@@ -223,9 +245,9 @@ export class Match {
     else if (d.knock) d.vy = d.grounded ? -12 : -9;
     d.flash = 6;
     const heavy = m.level >= 2;
-    this.hitstop = heavy ? 10 : 7;
-    this.shake = heavy ? 14 : 6;
-    this.emit(x, y, "#fff3a0", heavy ? 22 : 12, heavy ? 14 : 9, 9, false);
+    this.hitstop = heavy ? 6 : 4;
+    this.shake = this.cfg.effects === false ? 0 : heavy ? 11 : 4;
+    this.emit(x, y, "#fff3a0", heavy ? 18 : 10, heavy ? 14 : 9, 9, false);
     this.emit(x, y, a.def.colors.glow, 1, 0, heavy ? 60 : 40, true);
     this.sfx(heavy ? "heavy" : "hit");
     if (d.hp <= 0) {
@@ -312,7 +334,7 @@ export class Match {
       return;
     }
     this.round++;
-    this.timer = ROUND_FRAMES;
+    this.timer = this.roundFrames;
     this.projectiles = [];
     this.roundWinner = -1;
     this.f[0].reset(START_X[0]);
@@ -334,7 +356,8 @@ export class Match {
   }
 
   emit(x: number, y: number, color: string, n: number, speed: number, size: number, ring: boolean) {
-    for (let i = 0; i < n; i++) {
+    const count = this.cfg.effects === false ? Math.min(n, ring ? 1 : 3) : n;
+    for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
       const sp = speed * (0.4 + Math.random() * 0.8);
       const life = ring ? 16 : 14 + Math.floor(Math.random() * 14);

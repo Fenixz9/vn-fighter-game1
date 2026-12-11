@@ -34,7 +34,12 @@ export function loadRecords(): Records {
       const t: unknown = Reflect.get(parsed, "totalMatches");
       // Stored by this app only; shape is trusted once the top-level types match.
       if (Array.isArray(h)) base.history = h.filter((e): e is ResultEntry => !!e && typeof e === "object");
-      if (w && typeof w === "object") base.wins = Object.fromEntries(Object.entries(w).filter((kv): kv is [string, number] => typeof kv[1] === "number"));
+      if (w && typeof w === "object") {
+        // Object.fromEntries is not available in Chromium 69 on Tizen 5.5.
+        for (const entry of Object.entries(w)) {
+          if (typeof entry[1] === "number") base.wins[entry[0]] = entry[1];
+        }
+      }
       if (a && typeof a === "object") {
         const s: unknown = Reflect.get(a, "score");
         const c: unknown = Reflect.get(a, "char");

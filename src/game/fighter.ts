@@ -46,6 +46,9 @@ export class Fighter {
   flash = 0;
   mask = 0;
   pressed = 0;
+  landed = 0;
+  private buffered = 0;
+  private bufferFrames = 0;
 
   constructor(
     readonly def: CharDef,
@@ -74,6 +77,14 @@ export class Fighter {
     this.knock = false;
     this.mask = 0;
     this.pressed = 0;
+    this.buffered = 0;
+    this.bufferFrames = 0;
+    this.hitDone = false;
+    this.chain = 0;
+    this.invuln = 0;
+    this.airUsed = false;
+    this.flash = 0;
+    this.landed = 0;
     this.setSt("intro");
   }
 
@@ -106,7 +117,7 @@ export class Fighter {
   hurtbox(): Rect {
     if (this.st === "down" || (this.st === "ko" && this.grounded)) return { x: this.x - 90, y: this.y - 60, w: 180, h: 60 };
     const s = this.def.scale;
-    const h = (this.crouching ? 190 : this.grounded ? 300 : 240) * s;
+    const h = (this.crouching ? 190 : this.grounded ? 320 : 250) * s;
     const top = this.grounded ? this.y - h : this.y - h - 30;
     return { x: this.x - 48 * s, y: top, w: 96 * s, h };
   }
@@ -131,7 +142,12 @@ export class Fighter {
   }
 
   input(mask: number) {
-    this.pressed = mask & ~this.mask;
+    const fresh = mask & ~this.mask;
+    if (fresh) {
+      this.buffered |= fresh;
+      this.bufferFrames = 8;
+    }
+    this.pressed = this.buffered;
     this.mask = mask;
   }
 
@@ -154,6 +170,9 @@ export class Fighter {
     this.move = m;
     this.mt = 0;
     this.hitDone = false;
+    this.buffered = 0;
+    this.bufferFrames = 0;
+    this.pressed = 0;
     this.setSt("attack");
     this.t = 0;
     if (this.grounded) this.vx = 0;
@@ -175,6 +194,14 @@ export class Fighter {
 
   update(opp: Fighter, spawn: (f: Fighter) => void) {
     this.t++;
+    if (this.bufferFrames > 0) {
+      this.bufferFrames--;
+      if (this.bufferFrames === 0) {
+        this.buffered = 0;
+        this.pressed = 0;
+      }
+    }
+    if (this.landed > 0) this.landed--;
     if (this.flash > 0) this.flash--;
     if (this.invuln > 0) this.invuln--;
     if (this.redHp > this.hp && this.stun <= 0) this.redHp = Math.max(this.hp, this.redHp - 7);
@@ -302,6 +329,11 @@ export class Fighter {
     }
     this.x += this.vx;
     if (this.grounded && (this.st === "hit" || this.st === "block" || this.st === "down" || this.st === "ko")) this.vx *= 0.82;
+    this.clamp();
+  }
+
+  /** Also called after body pushing, which can otherwise push a fighter through a wall. */
+  clamp() {
     if (this.x < WALL_L) {
       this.x = WALL_L;
       this.vx = 0;
@@ -313,6 +345,7 @@ export class Fighter {
   }
 
   private land() {
+    this.landed = 8;
     if (this.st === "jump") {
       this.vx = 0;
       this.setSt("idle");
