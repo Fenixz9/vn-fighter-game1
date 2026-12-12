@@ -1,5 +1,5 @@
 // Characters and move data. Add a fighter by appending to ROSTER.
-export type SpecialKind = "orb" | "rising" | "rush" | "slam";
+export type SpecialKind = "orb" | "rising" | "rush" | "slam" | "spin" | "burst";
 
 export interface Move {
   id: string;
@@ -37,7 +37,11 @@ export const NORMALS: Record<"punch" | "kick" | "cpunch" | "sweep" | "jpunch" | 
   jkick: { id: "jkick", startup: 5, active: 11, recovery: 25, dmg: 70, hitstun: 19, blockstun: 13, push: 8, box: [24, -158, 146, 84], level: 2, overhead: true, air: true },
 };
 
+export const SUPER: Move = { id: "super", startup: 7, active: 16, recovery: 26, dmg: 250, hitstun: 38, blockstun: 22, push: 22, box: [10, -310, 230, 290], level: 4, dashVx: 13, invuln: 10, knockdown: true, chip: 20 };
+
 export const SPECIALS: Record<SpecialKind, Move> = {
+  spin: { id: "spin", startup: 5, active: 15, recovery: 14, dmg: 105, hitstun: 25, blockstun: 15, push: 12, box: [10, -220, 185, 110], level: 3, dashVx: 10, knockdown: true, chip: 10 },
+  burst: { id: "burst", startup: 8, active: 8, recovery: 16, dmg: 115, hitstun: 28, blockstun: 17, push: 17, box: [-20, -310, 200, 280], level: 3, launch: -18, knockdown: true, chip: 12 },
   orb: { id: "orb", startup: 11, active: 1, recovery: 22, dmg: 90, hitstun: 20, blockstun: 14, push: 14, box: [0, 0, 0, 0], level: 3, projectile: true, chip: 12 },
   rising: { id: "rising", startup: 3, active: 14, recovery: 27, dmg: 120, hitstun: 30, blockstun: 16, push: 10, box: [0, -340, 110, 250], level: 3, launch: -22, vy0: -27, vx0: 4, invuln: 9, knockdown: true, air: true, chip: 10 },
   rush: { id: "rush", startup: 6, active: 18, recovery: 16, dmg: 110, hitstun: 26, blockstun: 16, push: 20, box: [24, -265, 112, 195], level: 3, dashVx: 21, knockdown: true, chip: 12 },
@@ -117,6 +121,34 @@ export const ROSTER: CharDef[] = [
     specials: ["orb", "rising"], specialNames: ["Disco Lunar", "Órbita Crescente"],
     hair: "long", build: "lean", detail: "jacket",
     colors: { skin: "#edb899", gi: "#e5e9ff", giDark: "#737bb8", pants: "#293061", accent: "#7df9ff", hair: "#d9e5ff", glow: "#a9b8ff" },
+  },
+  {
+    id: "razor", name: "RAZOR", style: "Boxe de rua elétrico", origin: "Vila Circuito",
+    speed: 8.2, power: 1.02, health: 1000, scale: 1.04,
+    specials: ["rush", "burst"], specialNames: ["Punho de Voltagem", "Explosão de Rua"],
+    hair: "spike", build: "balanced", detail: "jacket",
+    colors: { skin: "#c8946f", gi: "#dfae32", giDark: "#624320", pants: "#17283c", accent: "#a0efff", hair: "#33261b", glow: "#65eaff" },
+  },
+  {
+    id: "soren", name: "SOREN", style: "Kung fu das tempestades", origin: "Templo Nimbus",
+    speed: 8.6, power: 0.94, health: 960, scale: 1,
+    specials: ["spin", "rising"], specialNames: ["Ciclone Azul", "Dragão do Céu"],
+    hair: "tail", build: "lean", detail: "belt",
+    colors: { skin: "#e2af86", gi: "#37bfc8", giDark: "#155461", pants: "#ebdfbd", accent: "#ffd758", hair: "#182033", glow: "#80fff1" },
+  },
+  {
+    id: "drake", name: "DRAKE", style: "Combate de ferro", origin: "Bastião Rubro",
+    speed: 6.3, power: 1.22, health: 1120, scale: 1.1,
+    specials: ["burst", "slam"], specialNames: ["Reator Carmesim", "Queda do Bastião"],
+    hair: "mohawk", build: "heavy", detail: "armor",
+    colors: { skin: "#9b684e", gi: "#913843", giDark: "#351d30", pants: "#192b30", accent: "#ffb15e", hair: "#d8d4c6", glow: "#ff655b" },
+  },
+  {
+    id: "onix", name: "ONIX", style: "Arte marcial do eclipse", origin: "Cidadela Ônix",
+    speed: 7.7, power: 1.08, health: 1020, scale: 1.03,
+    specials: ["orb", "spin"], specialNames: ["Esfera do Eclipse", "Corte Obsidiana"],
+    hair: "long", build: "balanced", detail: "wrap",
+    colors: { skin: "#a77861", gi: "#453659", giDark: "#171626", pants: "#202432", accent: "#f1a9ff", hair: "#171321", glow: "#df8aff" },
   },
 ];
 

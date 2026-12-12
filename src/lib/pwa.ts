@@ -9,10 +9,10 @@ function refusedContext() {
     host === "localhost" ||
     host === "127.0.0.1" ||
     hostedPreview ||
-    host === "id-preview--495fd781-9100-4a1d-924b-c1aa2226fdb5.lovable.app" ||
-    host === "project--495fd781-9100-4a1d-924b-c1aa2226fdb5-dev.lovable.app" ||
-    host === "project--495fd781-9100-4a1d-924b-c1aa2226fdb5-dev.gpt-eng.com" ||
-    host === "project--495fd781-9100-4a1d-924b-c1aa2226fdb5-dev.gptengineer.run" ||
+    host === "id-preview--ab8588a6-760c-4952-afe0-788436482806.lovable.app" ||
+    host === "project--ab8588a6-760c-4952-afe0-788436482806-dev.lovable.app" ||
+    host === "project--ab8588a6-760c-4952-afe0-788436482806-dev.gpt-eng.com" ||
+    host === "project--ab8588a6-760c-4952-afe0-788436482806-dev.gptengineer.run" ||
     host === "lovableproject.com" ||
     host.endsWith(".lovableproject.com") ||
     host === "lovableproject-dev.com" ||
@@ -44,12 +44,8 @@ export function setupOffline() {
         immediate: true,
         onRegisteredSW: (_url, registration) => {
           if (!registration) return;
-          const path = window.location.pathname;
-          const cacheName = "workbox-runtime-" + registration.scope;
-          void caches
-            .open(cacheName)
-            .then((cache) => cache.match(path).then((hit) => (hit ? undefined : cache.add(path))))
-            .catch(() => {});
+          // Warm the exact same navigation cache used by Workbox, including the root page.
+          caches.open("af-pages-v1").then(cache => cache.add("/")).catch(() => {});
         },
       });
     })

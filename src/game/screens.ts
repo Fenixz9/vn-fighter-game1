@@ -21,10 +21,10 @@ function preview(i: number, side: 0 | 1): Fighter | null {
 }
 
 export function cardRect(i: number) {
-  const w = 210;
-  const gap = 26;
-  const total = ROSTER.length * w + (ROSTER.length - 1) * gap;
-  return { x: 960 - total / 2 + i * (w + gap), y: 230, w, h: 280 };
+  const w = 235;
+  const gap = 24;
+  const cols = 6;
+  return { x: 960 - (cols * w + (cols - 1) * gap) / 2 + (i % cols) * (w + gap), y: 205 + Math.floor(i / cols) * 210, w, h: 185 };
 }
 
 function drawAt(ctx: CanvasRenderingContext2D, f: Fighter, x: number, y: number, scale: number, t: number) {
@@ -65,12 +65,12 @@ export function drawSelect(g: Game) {
     ctx.rect(r.x, r.y, r.w, r.h);
     ctx.clip();
     const f = preview(i, 0);
-    if (f) drawAt(ctx, f, r.x + r.w / 2, r.y + r.h + 20, 0.72, t);
+    if (f) drawAt(ctx, f, r.x + r.w / 2, r.y + r.h + 45, 0.58, t);
     ctx.restore();
     ctx.lineWidth = 6;
     ctx.strokeStyle = c1 && c2 ? "#ffffff" : c1 ? "#2f9bff" : c2 ? "#ff3f6e" : "rgba(255,255,255,0.25)";
     ctx.strokeRect(r.x, r.y, r.w, r.h);
-    text(ctx, def.name, r.x + r.w / 2, r.y + r.h - 26, 34, "#ffffff");
+    text(ctx, def.name, r.x + r.w / 2, r.y + r.h - 22, 30, "#ffffff");
     if (c1) text(ctx, g.locked[0] ? "J1 ✓" : "J1", r.x + 34, r.y + 28, 28, "#7cc4ff");
     if (c2) text(ctx, g.locked[1] ? (g.mode === "versus" ? "J2 ✓" : "✓") : g.mode === "versus" ? "J2" : "CPU", r.x + r.w - 40, r.y + 28, 28, "#ff8fa8");
   }
@@ -84,14 +84,14 @@ export function drawSelect(g: Game) {
     if (!def || !f) continue;
     const x = side === 0 ? 300 : 1620;
     f.facing = side === 0 ? 1 : -1;
-    drawAt(ctx, f, x, 1000, 1.25, t);
+    drawAt(ctx, f, x, 990, 1.0, t);
     const px = side === 0 ? 560 : 1000;
-    panel(ctx, px, 560, 360, 330, 0.82);
-    text(ctx, def.name, px + 180, 605, 48, side === 0 ? "#7cc4ff" : "#ff8fa8");
-    text(ctx, def.style, px + 180, 655, 28, "#ffffff", "center", BODY);
-    text(ctx, def.origin, px + 180, 690, 24, "#c9b6e8", "center", BODY);
-    text(ctx, "X: " + def.specialNames[0], px + 180, 745, 26, "#ffd23f", "center", BODY);
-    text(ctx, "↓ + X: " + def.specialNames[1], px + 180, 785, 26, "#ffd23f", "center", BODY);
+    panel(ctx, px, 640, 360, 320, 0.82);
+    text(ctx, def.name, px + 180, 685, 48, side === 0 ? "#7cc4ff" : "#ff8fa8");
+    text(ctx, def.style, px + 180, 730, 28, "#ffffff", "center", BODY);
+    text(ctx, def.origin, px + 180, 765, 24, "#c9b6e8", "center", BODY);
+    text(ctx, "X: " + def.specialNames[0], px + 180, 808, 26, "#ffd23f", "center", BODY);
+    text(ctx, "↓ + X: " + def.specialNames[1], px + 180, 848, 26, "#ffd23f", "center", BODY);
     const stat = (label: string, v: number, y: number) => {
       text(ctx, label, px + 40, y, 22, "#ffffff", "left", BODY);
       ctx.fillStyle = "rgba(255,255,255,0.15)";
@@ -99,10 +99,10 @@ export function drawSelect(g: Game) {
       ctx.fillStyle = "#ff9a3c";
       ctx.fillRect(px + 140, y - 8, 180 * Math.min(1, v), 16);
     };
-    stat("Força", def.power / 1.3, 830);
-    stat("Velocidade", def.speed / 9, 862);
+    stat("Força", def.power / 1.3, 896);
+    stat("Velocidade", def.speed / 9, 928);
   }
-  const hint = g.mode === "versus" ? "Cada jogador: ← → escolher · A/Soco confirmar · B/Chute voltar" : "← → escolher · A/Soco ou clique para confirmar · B/Chute voltar";
+  const hint = g.mode === "versus" ? "Cada jogador: direcional escolher · A/Soco confirmar · B/Chute voltar" : "Direcional escolher · A/Soco ou clique para confirmar · B/Chute voltar";
   text(ctx, hint, 960, 1040, 28, "#ffffff", "center", BODY);
 }
 
@@ -146,7 +146,8 @@ export function drawControls(g: Game) {
     const on = g.remote.connected(side);
     dot(ctx, x + 180, 640, on);
     text(ctx, on ? "Conectado e enviando comandos" : "Aguardando celular…", x + 200, 640, 28, "#ffffff", "left", BODY);
-    text(ctx, "Aponte a câmera do celular para o código", x + 310, 690, 24, "#c9b6e8", "center", BODY);
+    text(ctx, "Comandos: " + g.remote.mask(side), x + 310, 668, 22, "#ffd23f");
+    text(ctx, "Aponte a câmera do celular para o código", x + 310, 765, 24, "#c9b6e8", "center", BODY);
     text(ctx, g.urls[side].replace(/^https?:\/\//, ""), x + 310, 728, 18, "#8f7aa8", "center", BODY);
   }
 
@@ -155,7 +156,7 @@ export function drawControls(g: Game) {
     "CONTROLE: Direcional/analógico mover · A soco · B chute · X especial · Y defesa · Start pausa",
     "TECLADO J1: WASD mover · J soco · K chute · L especial · I defesa · Enter pausa",
     "TECLADO J2: Setas mover · N soco · M chute · , especial · . defesa · Backspace pausa",
-    "↓ + especial usa o segundo golpe especial · segure trás ou Y para defender · ↓ defende golpes baixos",
+    "Combos: soco → soco → chute → especial · ↓ + especial: golpe 2 · soco + especial: Supremo com energia cheia",
   ];
   rows.forEach((r, i) => text(ctx, r, 960, 822 + i * 34, 26, i === 3 ? "#ffd23f" : "#ffffff", "center", BODY));
 }
@@ -174,8 +175,8 @@ export function drawRecords(g: Game) {
   text(ctx, r.arcadeBest.char + " · etapa " + r.arcadeBest.stage, 430, 345, 28, "#ffffff", "center", BODY);
   text(ctx, "VITÓRIAS POR LUTADOR", 430, 430, 32, "#9ff3ff");
   ROSTER.forEach((c, i) => {
-    text(ctx, c.name, 200, 490 + i * 56, 32, "#ffffff", "left");
-    text(ctx, String(r.wins[c.name] ?? 0), 660, 490 + i * 56, 32, "#ffd23f", "right");
+    text(ctx, c.name, 200, 480 + i * 31, 32, "#ffffff", "left");
+    text(ctx, String(r.wins[c.name] ?? 0), 660, 480 + i * 31, 32, "#ffd23f", "right");
   });
   text(ctx, "Partidas: " + r.totalMatches, 430, 900, 28, "#c9b6e8", "center", BODY);
 

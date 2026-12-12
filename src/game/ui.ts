@@ -165,6 +165,15 @@ export function drawHud(ctx: CanvasRenderingContext2D, m: Match, time: number) {
   const low = !m.training && m.timer < 600 && Math.floor(time / 15) % 2 === 0;
   text(ctx, secs, 960, 86, 76, low ? "#ff4d6d" : "#ffffff");
 
+  // Energy earned by making or receiving contact. Supremo costs a full gauge.
+  for (const side of [0, 1] as const) {
+    const x = side === 0 ? 90 : 1510;
+    const f = m.f[side];
+    ctx.fillStyle = "#150b29"; ctx.fillRect(x, 1000, 320, 18);
+    ctx.fillStyle = f.energy >= 100 ? "#ff93ed" : f.def.colors.glow;
+    ctx.fillRect(x, 1000, f.energy * 3.2, 18);
+    text(ctx, f.energy >= 100 ? "SUPREMO PRONTO · SOCO + ESPECIAL" : "ENERGIA " + f.energy + "%", x + 160, 1040, 22, "#ffffff", "center", BODY);
+  }
   // Combo counters.
   for (const side of [0, 1] as const) {
     const victim = m.f[side === 0 ? 1 : 0];

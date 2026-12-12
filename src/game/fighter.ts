@@ -1,6 +1,6 @@
 // Fighter physics and state machine. Reads only an input bitmask.
 import { B } from "./input";
-import { type CharDef, type Move, NORMALS, SPECIALS, moveTotal } from "./roster";
+import { type CharDef, type Move, NORMALS, SPECIALS, SUPER, moveTotal } from "./roster";
 
 export const GROUND = 940;
 export const WALL_L = 80;
@@ -47,6 +47,7 @@ export class Fighter {
   mask = 0;
   pressed = 0;
   landed = 0;
+  energy = 0;
   private buffered = 0;
   private bufferFrames = 0;
 
@@ -85,6 +86,7 @@ export class Fighter {
     this.airUsed = false;
     this.flash = 0;
     this.landed = 0;
+    this.energy = 0;
     this.setSt("intro");
   }
 
@@ -160,6 +162,7 @@ export class Fighter {
       if (p & B.punch) return NORMALS.jpunch;
       return null;
     }
+    if ((m & (B.special | B.punch)) === (B.special | B.punch) && (p & (B.special | B.punch)) && this.energy >= 100) return SUPER;
     if (p & B.special) return SPECIALS[this.def.specials[down ? 1 : 0]];
     if (p & B.kick) return down ? NORMALS.sweep : NORMALS.kick;
     if (p & B.punch) return down ? NORMALS.cpunch : NORMALS.punch;
@@ -167,6 +170,7 @@ export class Fighter {
   }
 
   startMove(m: Move) {
+    if (m.id === "super") this.energy = Math.max(0, this.energy - 100);
     this.move = m;
     this.mt = 0;
     this.hitDone = false;

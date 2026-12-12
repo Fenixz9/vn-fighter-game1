@@ -7,29 +7,23 @@ import { addArcadeRun, addResult, loadRecords, saveRecords } from "./records";
 import { RemoteHub, getRoomCode } from "./remote";
 import { createQr, type QrCodeData } from "./qr";
 import { type CharDef, ROSTER } from "./roster";
-import { play, unlockAudio } from "./sfx";
+import { play, unlockAudio, setAudioEnabled } from "./sfx";
 import { drawMatchWorld, drawStage } from "./render";
 import { drawHud, drawButton, glowText, panel, text, type UIButton } from "./ui";
+import { loadSettings, saveSettings, DIFFICULTY, type GameSettings } from "./settings";
+import { layoutGame } from "./game-menu";
+import { drawArenaSelect, drawCredits, drawSettings, drawMenuArt } from "./screens-extra";
 import { drawControls, drawDevices, drawRecords, drawSelect, cardRect } from "./screens";
 
-export type Scene = "menu" | "select" | "fight" | "results" | "controls" | "records";
-export const DIFFICULTY = [
-  { label: "FÁCIL", level: 0.2 },
-  { label: "NORMAL", level: 0.55 },
-  { label: "DIFÍCIL", level: 0.9 },
-];
+export type Scene = "menu" | "select" | "fight" | "results" | "controls" | "records" | "arena" | "settings" | "credits";
 const MODE_NAMES: Record<Mode, string> = { arcade: "Arcade", versus: "Versus", cpu: "Contra CPU", training: "Treino" };
 const DUMMY: DummyMode[] = ["idle", "block", "jump", "cpu"];
 const DUMMY_NAMES: Record<DummyMode, string> = { idle: "PARADO", block: "DEFENDE", jump: "PULA", cpu: "CPU" };
 const STEP = 1000 / 60;
-// Address of the published site. Empty until the app is published: then the editor
-// preview's QR codes use the current address, which phones may not be able to open.
-const PUBLISHED = "";
-
-/** Phones can't open the private editor preview, so QR codes point at the public site there. */
-function controllerOrigin() {
+const PUBLISHED = "https://vn-fighter-game1.lovable.app";
+export function controllerOrigin() {
   const h = window.location.hostname;
-  if (PUBLISHED && (h.includes("lovableproject.com") || h.includes("id-preview") || h === "localhost")) return PUBLISHED;
+  if (h.includes("lovableproject") || h.includes("id-preview") || h.includes("preview--") || h === "localhost") return PUBLISHED;
   return window.location.origin;
 }
 
@@ -48,7 +42,8 @@ export class Game {
   scene: Scene = "menu";
   mode: Mode = "versus";
   arenaIndex = 0;
-  diff = 1;
+  settings = loadSettings();
+  diff = this.settings.difficulty;
   time = 0;
   buttons: UIButton[] = [];
   sel = 0;
@@ -68,7 +63,10 @@ export class Game {
   private last = 0;
   private acc = 0;
   private resultText = "";
-  private dummyIdx = 0;
+  dummyIdx = 0;
+  private running = false;
+  private fps = 60;
+  private lostFocus = false;
 
   get arena() {
     return ARENAS[this.arenaIndex] ?? ARENAS[0];
@@ -78,6 +76,7 @@ export class Game {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D indisponível");
     this.ctx = ctx;
+    setAudioEnabled(this.settings.sound);
     this.room = getRoomCode();
     this.remote = new RemoteHub(this.room);
     this.input.remote = this.remote;
@@ -88,7 +87,11 @@ export class Game {
   }
 
   start() {
+    if (this.running) return;
+    this.running = true;
     this.input.attach();
+    window.addEventListener("blur", this.onFocusLoss);
+    document.addEventListener("visibilitychange", this.onVisibility);
     this.canvas.addEventListener("mousemove", this.onMove);
     this.canvas.addEventListener("mousedown", this.onClick);
     this.last = performance.now();
@@ -96,14 +99,34 @@ export class Game {
   }
 
   stop() {
+    this.running = false;
     cancelAnimationFrame(this.raf);
+    window.removeEventListener("blur", this.onFocusLoss);
+    document.removeEventListener("visibilitychange", this.onVisibility);
     this.input.detach();
     this.remote.close();
     this.canvas.removeEventListener("mousemove", this.onMove);
     this.canvas.removeEventListener("mousedown", this.onClick);
   }
 
+  private onFocusLoss = () => {
+    this.input.clear();
+    this.prev = [0, 0]; this.edge = [0, 0]; this.acc = 0;
+    if (this.scene === "fight") { this.paused = true; this.sel = 0; }
+    this.lostFocus = true;
+  };
+  private onVisibility = () => { if (document.hidden) this.onFocusLoss(); };
+  changeSetting<K extends keyof GameSettings>(key: K, value: GameSettings[K]) {
+    this.settings[key] = value;
+    this.diff = this.settings.difficulty;
+    setAudioEnabled(this.settings.sound);
+    saveSettings(this.settings);
+  }
   private loop = (now: number) => {
+    if (!this.running) return;
+    if (this.lostFocus) { this.last = now; this.lostFocus = false; }
+    const delta = now - this.last;
+    this.fps += ((1000 / Math.max(1, delta)) - this.fps) * 0.05;
     this.acc += Math.min(100, now - this.last);
     this.last = now;
     while (this.acc >= STEP) {
@@ -111,6 +134,17 @@ export class Game {
       this.acc -= STEP;
     }
     this.render();
+    if (this.settings.showFps) text(this.ctx, Math.round(this.fps) + " FPS", 960, 18, 22, "#ffffff");
+    // Observable game state also gives the Canvas a useful accessible name.
+    if (this.time % 6 === 0) {
+      this.canvas.setAttribute("aria-label", "ARCADE FIGHTERS · " + this.scene);
+      this.canvas.dataset["scene"] = this.scene;
+      this.canvas.dataset["room"] = this.room;
+      this.canvas.dataset["phones"] = JSON.stringify([this.remote.connected(0), this.remote.connected(1)]);
+      this.canvas.dataset["masks"] = JSON.stringify([this.remote.mask(0), this.remote.mask(1)]);
+      this.canvas.dataset["fighters"] = JSON.stringify(this.match?.f.map(f => ({ x: f.x, hp: f.hp, st: f.st })) ?? []);
+      this.canvas.dataset["paused"] = String(this.paused);
+    }
     this.raf = requestAnimationFrame(this.loop);
   };
 
@@ -258,6 +292,8 @@ export class Game {
     const move = (who: 0 | 1, m: number) => {
       if (this.locked[who]) return;
       if (m & B.left) this.cursor[who] = (this.cursor[who] - 1 + n) % n;
+      if (m & B.up) this.cursor[who] = (this.cursor[who] - 6 + n) % n;
+      if (m & B.down) this.cursor[who] = (this.cursor[who] + 6) % n;
       if (m & B.right) this.cursor[who] = (this.cursor[who] + 1) % n;
       if (m & (B.left | B.right)) play("move");
     };
@@ -291,6 +327,7 @@ export class Game {
 
   openSelect(mode: Mode) {
     this.mode = mode;
+    this.arcade = null;
     this.locked = [false, false];
     this.pickStage = 0;
     this.selectDone = 0;
@@ -302,11 +339,17 @@ export class Game {
     if (!p1) return;
     if (this.mode === "arcade") {
       const others = ROSTER.filter((c) => c.id !== p1.id).map((c) => ({ c, r: Math.random() }));
-      const ladder = others.toSorted((a, b) => a.r - b.r).map((o) => o.c);
+      const ladder = others.map((o) => o.c);
+      // Fisher-Yates uses no APIs newer than the TV browser.
+      for (let i = ladder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const a = ladder[i]; const b = ladder[j];
+        if (a && b) { ladder[i] = b; ladder[j] = a; }
+      }
       ladder.push(p1); // Final bout: the mirror match.
       this.arcade = { char: p1, ladder, stage: 0, score: 0 };
     }
-    this.startMatch();
+    this.go("arena");
   }
 
   startMatch() {
@@ -322,7 +365,7 @@ export class Game {
       if (opp) p2 = opp;
       cpu = [null, Math.min(0.97, lvl + this.arcade.stage * 0.1)];
     }
-    const m = new Match({ mode: this.mode, chars: [p1, p2], cpu });
+    const m = new Match({ mode: this.mode, chars: [p1, p2], cpu, effects: this.settings.effects, roundSeconds: this.settings.roundSeconds });
     m.sfx = play;
     this.match = m;
     this.dummyIdx = 0;
@@ -336,7 +379,7 @@ export class Game {
       const human = m.cfg.cpu[side] === null;
       return side === 0 ? "J1" : human ? "J2" : "CPU";
     };
-    this.resultText = w === -1 ? "EMPATE" : label(w) + " VENCEU";
+    this.resultText = w === -1 ? "EMPATE" : this.mode !== "versus" && w === 1 ? "DERROTA · TENTE DE NOVO" : "VITÓRIA · " + label(w);
     this.records = addResult(this.records, {
       date: Date.now(),
       mode: MODE_NAMES[this.mode],
@@ -359,7 +402,7 @@ export class Game {
   }
 
   // ---------- Layout ----------
-  private col(labels: Array<[string, () => void, string?]>, y0: number, w = 620, h = 72, gap = 14) {
+  col(labels: Array<[string, () => void, string?]>, y0: number, w = 620, h = 72, gap = 14) {
     this.buttons = labels.map(([label, action, sub], i) => ({
       x: 960 - w / 2,
       y: y0 + i * (h + gap),
@@ -372,82 +415,21 @@ export class Game {
     if (this.sel >= this.buttons.length) this.sel = 0;
   }
 
-  private layout() {
-    const m = this.match;
-    switch (this.scene) {
-      case "menu":
-        this.col(
-          [
-            ["ARCADE", () => this.openSelect("arcade")],
-            ["VERSUS LOCAL", () => this.openSelect("versus")],
-            ["CONTRA CPU", () => this.openSelect("cpu")],
-            ["TREINAMENTO", () => this.openSelect("training")],
-            ["CPU: " + (DIFFICULTY[this.diff]?.label ?? ""), () => (this.diff = (this.diff + 1) % DIFFICULTY.length)],
-            ["CONTROLES E CELULARES", () => this.go("controls")],
-            ["RECORDES", () => this.go("records")],
-          ],
-          370,
-        );
-        break;
-      case "select":
-        this.buttons = [];
-        break;
-      case "controls":
-      case "records":
-        this.buttons = [{ x: 800, y: 975, w: 320, h: 70, label: "VOLTAR", action: () => this.go("menu") }];
-        break;
-      case "fight":
-        if (!this.paused || !m) {
-          this.buttons = [];
-          break;
-        }
-        this.col(
-          [
-            ["CONTINUAR", () => (this.paused = false)],
-            ...(m.training
-              ? ([["BONECO: " + DUMMY_NAMES[DUMMY[this.dummyIdx] ?? "idle"], () => this.cycleDummy()]] as Array<[string, () => void]>)
-              : []),
-            ["REINICIAR", () => this.startMatch()],
-            ["TROCAR LUTADORES", () => this.openSelect(this.mode)],
-            ["MENU PRINCIPAL", () => this.go("menu")],
-          ],
-          420,
-        );
-        break;
-      case "results": {
-        const run = this.arcade;
-        const won = m ? m.winner === 0 : false;
-        let items: Array<[string, () => void]>;
-        if (this.mode === "arcade" && run) {
-          if (won && run.stage < run.ladder.length - 1) items = [["PRÓXIMO COMBATE", () => this.nextArcade()]];
-          else if (won) items = [["JOGAR DE NOVO", () => this.openSelect("arcade")]];
-          else items = [["CONTINUAR", () => this.continueArcade()]];
-        } else {
-          items = [
-            ["REVANCHE", () => this.startMatch()],
-            ["TROCAR LUTADORES", () => this.openSelect(this.mode)],
-          ];
-        }
-        items.push(["MENU PRINCIPAL", () => this.go("menu")]);
-        this.col(items, 780, 560, 66, 12);
-        break;
-      }
-    }
-  }
+  private layout() { layoutGame(this); }
 
-  private cycleDummy() {
+  cycleDummy() {
     this.dummyIdx = (this.dummyIdx + 1) % DUMMY.length;
     const ai = this.match ? this.match.ai[1] : null;
     if (ai) ai.dummy = DUMMY[this.dummyIdx] ?? "idle";
   }
 
-  private nextArcade() {
+  nextArcade() {
     if (!this.arcade) return;
     this.arcade.stage++;
     this.startMatch();
   }
 
-  private continueArcade() {
+  continueArcade() {
     if (!this.arcade) return;
     this.arcade.score = 0;
     this.startMatch();
@@ -462,11 +444,15 @@ export class Game {
         drawStage(ctx, t, this.arena);
         ctx.fillStyle = "rgba(8,2,18,0.45)";
         ctx.fillRect(0, 0, 1920, 1080);
-        glowText(ctx, "ARCADE", 960, 160, 150, "#ffd23f", "#ff3f6e");
-        glowText(ctx, "FIGHTERS", 960, 285, 120, "#9ff3ff", "#2f7df6");
+        drawMenuArt(this);
+        glowText(ctx, "ARCADE", 960, 140, 130 + Math.sin(t * 0.035) * 3, "#ffd23f", "#ff3f6e");
+        glowText(ctx, "FIGHTERS", 960, 255, 110, "#9ff3ff", "#2f7df6");
         this.drawButtons();
         drawDevices(this, 1030);
         break;
+      case "arena": drawArenaSelect(this); this.drawButtons(); break;
+      case "settings": drawSettings(this); this.drawButtons(); break;
+      case "credits": drawCredits(this); this.drawButtons(); break;
       case "select":
         drawSelect(this);
         break;
@@ -480,7 +466,7 @@ export class Game {
         break;
       case "fight":
         if (this.match) {
-          drawMatchWorld(ctx, this.match, t, this.arena);
+          drawMatchWorld(ctx, this.match, t, this.arena, this.settings.hitboxes);
           drawHud(ctx, this.match, t);
         }
         if (this.paused) {

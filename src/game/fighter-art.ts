@@ -15,6 +15,9 @@ const IDLE: Pose = { lean: 0.08, aF: [0.75, 1.95], aB: [0.45, 2.15], lF: [0.32, 
 const CROUCH: Pose = { lean: 0.25, aF: [0.9, 1.9], aB: [0.6, 2], lF: [1.15, -2], lB: [-0.5, -0.9], air: false };
 const JUMP: Pose = { lean: 0.1, aF: [1.2, 1.4], aB: [0.6, 1.8], lF: [1.2, -2.2], lB: [0.4, -1.6], air: true };
 const ACTIVE: Record<string, Partial<Pose>> = {
+  spin: { lF: [1.9, 0.05], lB: [-0.5, -0.8], lean: -0.4, aF: [1.1, 1.2], aB: [-0.8, 0.6] },
+  burst: { aF: [1.65, 0], aB: [1.4, 0.2], lean: 0.35, lF: [0.6, -0.3] },
+  super: { aF: [1.75, 0], aB: [2.2, 0.2], lean: 0.55, lF: [0.8, -0.6], lB: [-0.65, -0.2] },
   punch: { aF: [1.6, 0.05], aB: [0.4, 2.3], lean: 0.3, lF: [0.5, -0.3], lB: [-0.45, -0.1] },
   kick: { lF: [1.7, -0.05], lB: [-0.15, -0.1], lean: -0.35, aF: [0.9, 1.8], aB: [0.2, 1.6] },
   cpunch: { aF: [1.55, 0.05], lean: 0.4 },
@@ -262,6 +265,11 @@ export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter, time: num
   limb(ctx, add(hip, [-24, -6]), add(hip, [-44, 28 + tail]), 7, col(c.accent));
   ball(ctx, add(hip, [0, -8]), 8, col(c.accent, 1.15));
 
+  // Distinctive shoulder pads, jacket sleeves and facial detail for the expanded roster.
+  if (f.def.detail === "armor") {
+    ball(ctx, shF, 25 * bulk, col(c.giDark, 1.4));
+    limb(ctx, add(shF, [-15, -6]), add(shF, [15, -6]), 5, col(c.accent));
+  }
   ball(ctx, head, 27, col(c.skin));
   ctx.fillStyle = col(c.hair);
   ctx.beginPath();
@@ -297,7 +305,7 @@ export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter, time: num
   ctx.fillStyle = "#0b0814";
   ctx.fillRect(head[0] + 8, head[1] - 6, 14, 5);
   ctx.fillRect(head[0] + 11, head[1] + 12, 12, 3);
-  ctx.fillStyle = f.st === "attack" && f.move?.level === 3 ? c.glow : "#ffffff";
+  ctx.fillStyle = f.st === "attack" && (f.move?.level ?? 0) >= 3 ? c.glow : "#ffffff";
   ctx.fillRect(head[0] + 16, head[1] - 5, 5, 3);
 
   limb(ctx, hip, kF, 32 * bulk, col(c.pants));
@@ -308,8 +316,19 @@ export function drawFighter(ctx: CanvasRenderingContext2D, f: Fighter, time: num
   limb(ctx, eF, hF, 22 * bulk, col(c.skin));
   limb(ctx, eF, hF, 6, col(c.skin, 1.2));
   ball(ctx, hF, 16 * bulk, col(c.accent));
+  if (f.def.detail === "jacket") limb(ctx, shF, eF, 26 * bulk, col(c.gi));
+  if (f.st === "attack" && f.isActive() && f.move && f.move.level >= 2) {
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = c.glow;
+    ctx.lineWidth = f.move.level === 4 ? 15 : 7;
+    ctx.beginPath();
+    ctx.arc(30, -210, f.move.level === 4 ? 155 : 105, -1.3, 0.8);
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  if (f.st === "attack" && f.move && f.move.level === 3 && f.mt < f.move.startup + f.move.active) {
+  if (f.st === "attack" && f.move && f.move.level >= 3 && f.mt < f.move.startup + f.move.active) {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 0.42;
     const g = ctx.createRadialGradient(hF[0], hF[1], 4, hF[0], hF[1], 82);

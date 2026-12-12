@@ -30,7 +30,7 @@ export default defineConfig({
               urlPattern: ({ request, url }) =>
                 request.mode === "navigate" && url.origin === self.location.origin && !url.pathname.startsWith("/~oauth") && !url.pathname.startsWith("/api/"),
               handler: "NetworkFirst",
-              options: { networkTimeoutSeconds: 3 },
+              options: { cacheName: "af-pages-v1", networkTimeoutSeconds: 3, expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 30 } },
             },
             {
               urlPattern: ({ url }) => url.origin === self.location.origin && /\/assets\/.*-[a-z0-9_-]{8,}\./i.test(url.pathname),

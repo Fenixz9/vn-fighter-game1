@@ -7,7 +7,7 @@ import { PadLink, type PadState, type PadStatus } from "@/controller/pad";
 
 export const Route = createFileRoute("/controller")({
   validateSearch: z.object({ room: z.string().default("").catch(""), p: z.string().default("1").catch("1") }),
-  head: () => ({ meta: [{ title: "Controle — ARCADE FIGHTERS" }, { name: "viewport", content: "width=device-width, initial-scale=1, user-scalable=no" }] }),
+  head: () => ({ meta: [{ title: "Controle — ARCADE FIGHTERS" }, { name: "description", content: "Controle seu jogador na TV: escolha J1 ou J2 e lute pelo celular." }, { property: "og:title", content: "Controle — ARCADE FIGHTERS" }, { property: "og:description", content: "Dois celulares, dois jogadores, uma arena." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "viewport", content: "width=device-width, initial-scale=1, user-scalable=no" }] }),
   component: Controller,
 });
 
@@ -30,6 +30,7 @@ const ACTIONS: Array<[string, number, string]> = [
   ["CHUTE", B.kick, "#2f7df6"],
   ["ESPECIAL", B.special, "#ffd23f"],
   ["DEFESA", B.block, "#4dff9a"],
+  ["SUPREMO", B.special | B.punch, "#ff93ed"],
 ];
 
 function Controller() {
@@ -64,7 +65,9 @@ function Controller() {
 
   // Each finger maps to the button under it, so sliding between buttons works.
   const onTouch = (e: TouchEvent) => {
-    e.preventDefault();
+    // Do not cancel touches on the player-choice buttons: Android needs their click.
+    const target = e.target;
+    if (target instanceof HTMLElement && target.closest("[data-b]")) e.preventDefault();
     const map = new Map<number, number>();
     for (const t of Array.from(e.touches)) {
       const el = document.elementFromPoint(t.clientX, t.clientY);
@@ -91,9 +94,14 @@ function Controller() {
     };
     for (const ev of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) el.addEventListener(ev, h, { passive: false });
     window.addEventListener("mouseup", up);
+    window.addEventListener("blur", up);
+    const visibility = () => { if (document.hidden) up(); };
+    document.addEventListener("visibilitychange", visibility);
     return () => {
       for (const ev of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) el.removeEventListener(ev, h);
       window.removeEventListener("mouseup", up);
+      window.removeEventListener("blur", up);
+      document.removeEventListener("visibilitychange", visibility);
     };
   });
   const mouse = (v: number) => () => {
@@ -123,7 +131,7 @@ function Controller() {
   });
 
   return (
-    <div ref={root} style={wrap}>
+    <div ref={root} style={wrap} data-testid="phone-pad" data-slot={slot} data-echo={state.echo}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "8px 14px", fontSize: 14 }}>
         <div style={{ display: "flex", gap: 6 }}>
           {([0, 1] as const).map((s) => {
@@ -134,6 +142,7 @@ function Controller() {
                 key={s}
                 type="button"
                 onClick={() => choose(s)}
+                disabled={other}
                 aria-pressed={slot === s}
                 style={{ background: slot === s ? c : "transparent", color: slot === s ? "#12051f" : c, border: "2px solid " + c, borderRadius: 10, padding: "6px 10px", fontWeight: 800, fontSize: 13, opacity: other ? 0.45 : 1 }}
               >
@@ -160,7 +169,7 @@ function Controller() {
             </div>
           ))}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, min(24vw, 26vh, 110px))", gridTemplateRows: "repeat(2, min(24vw, 26vh, 110px))", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, min(24vw, 26vh, 110px))", gridTemplateRows: "repeat(3, min(20vw, 22vh, 95px))", gap: 10 }}>
           {ACTIONS.map(([t, b, c]) => (
             <div key={b} data-b={b} role="button" tabIndex={0} onMouseDown={mouse(b)} style={{ ...btn(b, c), borderRadius: "50%", fontSize: 13 }}>
               {t}

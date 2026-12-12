@@ -141,8 +141,15 @@ export class Match {
     // Snapshot both attacks before applying either one: simultaneous hits now trade fairly.
     const first = this.findContact(a, b);
     const second = this.findContact(b, a);
-    if (first) this.applyContact(first.attacker, first.defender, first.move, first.x, first.y, first.dir);
-    if (second) this.applyContact(second.attacker, second.defender, second.move, second.x, second.y, second.dir);
+    if (first) this.applyContact(first.attacker, first.defender, first.move, first.x, first.y, first.dir, true);
+    if (second) this.applyContact(second.attacker, second.defender, second.move, second.x, second.y, second.dir, true);
+    if (live && this.phase === "fight" && (a.hp === 0 || b.hp === 0)) {
+      if (a.hp === 0 && b.hp === 0) {
+        a.setSt("ko"); b.setSt("ko");
+        this.roundWinner = -1; this.phase = "ko"; this.phaseT = 0; this.sfx("ko");
+      } else if (b.hp === 0) this.knockOut(a, b, a.facing);
+      else this.knockOut(b, a, b.facing);
+    }
     this.updatePhase();
   }
 
@@ -216,8 +223,10 @@ export class Match {
     return Math.max(0.4, 1 - 0.1 * combo);
   }
 
-  applyContact(a: Fighter, d: Fighter, m: Move, x: number, y: number, dir: 1 | -1) {
+  applyContact(a: Fighter, d: Fighter, m: Move, x: number, y: number, dir: 1 | -1, deferKo = false) {
     if (this.phase !== "fight") return;
+    a.energy = Math.min(100, a.energy + 12);
+    d.energy = Math.min(100, d.energy + 8);
     if (d.isBlockingAgainst(m)) {
       d.setSt("block");
       d.blockCrouch = (d.mask & 8) !== 0;
@@ -254,7 +263,7 @@ export class Match {
       if (this.training) {
         d.hp = 1;
       } else {
-        this.knockOut(a, d, dir);
+        if (!deferKo) this.knockOut(a, d, dir);
       }
     }
   }
@@ -268,7 +277,7 @@ export class Match {
     this.koReason = "ko";
     this.phase = "ko";
     this.phaseT = 0;
-    this.shake = 24;
+    this.shake = this.cfg.effects === false ? 0 : 16;
     this.sfx("ko");
   }
 
@@ -357,7 +366,7 @@ export class Match {
 
   emit(x: number, y: number, color: string, n: number, speed: number, size: number, ring: boolean) {
     const count = this.cfg.effects === false ? Math.min(n, ring ? 1 : 3) : n;
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count && this.particles.length < 160; i++) {
       const ang = Math.random() * Math.PI * 2;
       const sp = speed * (0.4 + Math.random() * 0.8);
       const life = ring ? 16 : 14 + Math.floor(Math.random() * 14);
